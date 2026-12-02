@@ -147,3 +147,30 @@ export const createVinculo = async (cpf_idoso: string, parentesco?: string) =>
 export const deleteVinculo = async (id: string) => {
   await API.delete(`/vinculos/${id}`);
 };
+
+export interface BenchmarkParaleloResult {
+  tempo_sequencial_ms: number;
+  tempo_paralelo_ms: number;
+  speedup: number;
+  nucleos_utilizados: number;
+  nucleos_disponiveis: number;
+  total_registros_processados: number;
+  modo_usado: "processos" | "threads" | "sequencial";
+  motivo_fallback: string | null;
+  ambiente: "vercel" | "local";
+  resultados_identicos: boolean;
+}
+
+export interface DashboardConcorrenteResult {
+  dados: Record<string, unknown[]>;
+  tempo_sequencial_ms: number;
+  tempo_concorrente_ms: number;
+  speedup: number;
+  erros: Record<string, string>;
+}
+
+export const getBenchmarkParalelo = async (registros = 5000): Promise<BenchmarkParaleloResult> =>
+  (await API.get("/paralelismo/benchmark-adesao", { params: { registros } })).data;
+
+export const getDashboardConcorrente = async (idIdoso: string): Promise<DashboardConcorrenteResult> =>
+  (await API.get(`/paralelismo/dashboard-concorrente/${idIdoso}`)).data;

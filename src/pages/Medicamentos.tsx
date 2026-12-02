@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Loader2, AlertTriangle } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, AlertTriangle, Zap, Clock, Cpu, Database, AlertCircle, CheckCircle } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -38,6 +38,10 @@ import {
   getUsuario,
   mensagemErro,
   type Medicamento,
+  getBenchmarkParalelo,
+  getDashboardConcorrente,
+  type BenchmarkParaleloResult,
+  type DashboardConcorrenteResult,
 } from "@/services/api";
 
 const medicamentoSchema = z.object({
@@ -66,6 +70,10 @@ export default function MedicamentosPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [benchmarkLoading, setBenchmarkLoading] = useState(false);
+  const [benchmarkResult, setBenchmarkResult] = useState<BenchmarkParaleloResult | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardResult, setDashboardResult] = useState<DashboardConcorrenteResult | null>(null);
 
   const form = useForm<MedicamentoFormValues>({
     resolver: zodResolver(
@@ -140,6 +148,37 @@ export default function MedicamentosPage() {
     }
   };
 
+  const runBenchmark = async () => {
+    setBenchmarkLoading(true);
+    try {
+      const result = await getBenchmarkParalelo(5000);
+      setBenchmarkResult(result);
+      toast.success(`Benchmark concluído: ${result.modo_usado} (${result.speedup}x speedup)`);
+    } catch (err) {
+      toast.error(mensagemErro(err, "Erro ao executar benchmark"));
+    } finally {
+      setBenchmarkLoading(false);
+    }
+  };
+
+  const runDashboardConcorrente = async () => {
+    if (!isCuidador || vinculos.length === 0) {
+      toast.error("Selecione um idoso para testar o dashboard concorrente");
+      return;
+    }
+    setDashboardLoading(true);
+    try {
+      const idosoId = vinculos[0].id_idoso;
+      const result = await getDashboardConcorrente(idosoId);
+      setDashboardResult(result);
+      toast.success(`Dashboard concorrente: ${result.speedup}x speedup`);
+    } catch (err) {
+      toast.error(mensagemErro(err, "Erro ao executar dashboard concorrente"));
+    } finally {
+      setDashboardLoading(false);
+    }
+  };
+
   return (
     <AppLayout>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -149,11 +188,107 @@ export default function MedicamentosPage() {
             {isCuidador ? "Remédios dos idosos que você acompanha" : "Seus remédios e tratamentos"}
           </p>
         </div>
-        <Button onClick={handleOpenCreate} disabled={isCuidador && vinculos.length === 0}>
-          <Plus className="mr-2 h-4 w-4" />
-          Novo medicamento
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={handleOpenCreate} disabled={isCuidador && vinculos.length === 0}>
+            <Plus className="mr-2 h-4 w-4" />
+            Novo medicamento
+          </Button>
+          <Button variant="outline" onClick={runBenchmark} disabled={benchmarkLoading}>
+            <Zap className="mr-2 h-4 w-4" />
+            {benchmarkLoading ? "Executando..." : "Benchmark CPU"}
+          </Button>
+          <Button variant="outline" onClick={runDashboardConcorrente} disabled={dashboardLoading}>
+            <Database className="mr-2 h-4 w-4" />
+            {dashboardLoading ? "Carregando..." : "Dashboard Concorrente"}
+          </Button>
+        </div>
       </div>
+
+      {benchmarkResult && (
+        <div className="mb-6 rounded-lg border bg-muted/30 p-4">
+          <h3 className="mb-3 font-semibold flex items-center gap-2">
+            <Cpu className="h-4 w-4" />
+            Resultado do Benchmark de Paralelismo (CPU-bound)
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div>
+              <p className="text-muted-foreground">Modo usado</p>
+              <p className="font-medium capitalize">{benchmarkResult.modo_usado}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Speedup</p>
+              <p className="font-medium text-primary">{benchmarkResult.speedup.toFixed(2)}x</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Núcleos</p>
+              <p className="font-medium">{benchmarkResult.nucleos_utilizados} / {benchmarkResult.nucleos_disponiveis}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Ambiente</p>
+              <p className="font-medium capitalize">{benchmarkResult.ambiente}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Tempo sequencial</p>
+              <p className="font-medium">{benchmarkResult.tempo_sequencial_ms} ms</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Tempo paralelo</p>
+              <p className="font-medium">{benchmarkResult.tempo_paralelo_ms} ms</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Registros</p>
+              <p className="font-medium">{benchmarkResult.total_registros_processados.toLocaleString()}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Resultados idênticos</p>
+              <p className="font-medium">{benchmarkResult.resultados_identicos ? "✓ Sim" : "✗ Não"}</p>
+            </div>
+          </div>
+          {benchmarkResult.motivo_fallback && (
+            <p className="mt-2 text-sm text-amber-600 flex items-center gap-1">
+              <AlertCircle className="h-4 w-4" />
+              Fallback: {benchmarkResult.motivo_fallback}
+            </p>
+          )}
+        </div>
+      )}
+
+      {dashboardResult && (
+        <div className="mb-6 rounded-lg border bg-muted/30 p-4">
+          <h3 className="mb-3 font-semibold flex items-center gap-2">
+            <Zap className="h-4 w-4" />
+            Dashboard Concorrente (I/O-bound)
+          </h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+            <div>
+              <p className="text-muted-foreground">Speedup</p>
+              <p className="font-medium text-primary">{dashboardResult.speedup.toFixed(2)}x</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Tempo sequencial</p>
+              <p className="font-medium">{dashboardResult.tempo_sequencial_ms} ms</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Tempo concorrente</p>
+              <p className="font-medium">{dashboardResult.tempo_concorrente_ms} ms</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Seções com erro</p>
+              <p className="font-medium">{Object.keys(dashboardResult.erros).length}</p>
+            </div>
+          </div>
+          {Object.keys(dashboardResult.erros).length > 0 && (
+            <div className="mt-3">
+              <p className="text-sm font-medium text-destructive">Erros:</p>
+              <ul className="mt-1 text-sm text-destructive">
+                {Object.entries(dashboardResult.erros).map(([key, msg]) => (
+                  <li key={key}>{key}: {msg}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       {isCuidador && vinculos.length === 0 && !loading && (
         <p className="mb-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
