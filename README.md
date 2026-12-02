@@ -60,7 +60,7 @@ npm install
 
 # 3. Subir o dev server
 npm run dev
-# Acesse: http://localhost:5173 (porta padrão do Vite)
+# Acesse: http://localhost:8080 (porta configurada no vite.config.ts)
 ```
 
 ---
@@ -101,7 +101,7 @@ O projeto é um **SPA (Single Page Application)**. O `vercel.json` já configura
 
 - Build command: `npm run build` (já no `package.json`)
 - Output directory: `dist`
-- Variável `VITE_API_URL` deve apontar para a URL do backend na Vercel (ex.: `https://clinirotina-backend.vercel.app`)
+- Variável `VITE_API_URL` deve apontar para a URL do backend na Vercel (ex.: `https://SEU-BACKEND.vercel.app`)
 
 ---
 
@@ -109,16 +109,15 @@ O projeto é um **SPA (Single Page Application)**. O `vercel.json` já configura
 
 | Rota | Componente | Acesso | Descrição |
 |------|------------|--------|-----------|
-| `/` | `LoginPage` | Público | Redireciona para `/login` |
+| `/` | `Navigate` | — | Redireciona para `/medicamentos` |
 | `/login` | `LoginPage` | Público | Login com CPF + senha |
 | `/register` | `RegisterPage` | Público | Cadastro (idoso ou cuidador) |
 | `/medicamentos` | `MedicamentosPage` | **Protegida** | CRUD medicamentos + **benchmarks** |
 | `/consultas` | `ConsultasPage` | **Protegida** | CRUD compromissos médicos |
 | `/vinculos` | `VinculosPage` | **Protegida (Cuidador)** | Gerenciar vínculos com idosos |
 | `*` | `NotFound` | — | 404 |
-| Acesso negado | `AcessoNegado` | — | 403 (ex.: idoso tentando acessar `/vinculos`) |
 
-> Rotas protegidas usam `ProtectedRoute` (verifica token no `localStorage`). Cuidador tem acesso a `/vinculos`; idoso é bloqueado.
+> Rotas protegidas usam `ProtectedRoute` (verifica token no `localStorage`). Cuidador tem acesso a `/vinculos`; idoso é bloqueado (redirecionado para `AcessoNegado`).
 
 ---
 
@@ -131,17 +130,17 @@ Chama `GET /paralelismo/benchmark-adesao?registros=5000`.
 
 **O que mostra (card):**
 - **Modo usado**: `processos` (fork+Pipe), `threads` (fallback) ou `sequencial`
-- **Speedup** (destaque): `tempo_sequencial / tempo_paralelo` — ex.: `2.17x`
-- **Núcleos**: `utilizados / disponíveis` — ex.: `4 / 4`
+- **Speedup** (destaque): `tempo_sequencial / tempo_paralelo` — ex.: `2.17x` *(valor ilustrativo)*
+- **Núcleos**: `utilizados / disponíveis` — ex.: `4 / 4` *(valor ilustrativo)*
 - **Ambiente**: `local` ou `vercel`
 - **Tempos**: sequencial e paralelo (ms)
 - **Registros processados**: total de slots de medicamento
 - **Resultados idênticos**: ✓ Sim / ✗ Não (**deve ser sempre Sim**)
 - **Aviso discreto** (amarelo) se `motivo_fallback` existir (ex.: "OSError: [Errno 38] Function not implemented" na Vercel)
 
-**Como interpretar:**
-- **Speedup > 1.x** = paralelismo funcionou (ganho real de CPU).
-- **Speedup ≈ 1.0 na Vercel** = **esperado** (poucos núcleos em serverless).
+**Como interpretar (medições reais):**
+- **PC local (4 núcleos)**: speedup **2,21x**, resultados idênticos ao sequencial.
+- **Vercel (2 núcleos disponíveis)**: speedup **1,19x**, resultados idênticos ao sequencial.
 - **Resultados idênticos = false** = **bug** na divisão de trabalho (loop externo mal particionado).
 - **Modo "threads" com aviso** = fallback automático por limitação do ambiente.
 
@@ -151,33 +150,30 @@ Chama `GET /paralelismo/benchmark-adesao?registros=5000`.
 Chama `GET /paralelismo/dashboard-concorrente/{id_idoso}` (usa o primeiro idoso vinculado do cuidador logado).
 
 **O que mostra (card):**
-- **Speedup** (destaque): ganho de concorrência I/O — ex.: `3.53x`
+- **Speedup** (destaque): ganho de concorrência I/O — ex.: `3.53x` *(valor ilustrativo)*
 - **Tempos**: sequencial vs concorrente (ms)
 - **Seções com erro**: contagem de tabelas que falharam
 - **Lista de erros** (vermelho, se houver): por tabela (`medicamento`, `horario_rotina`, `registro_adesao`, `compromisso_medico`)
 
 **Como interpretar:**
-- **Speedup alto (2x–4x+)** = **concorrência I/O funcionando** (queries simultâneas ao Supabase).
-- **Speedup ≈ 1.0** = possível latência muito baixa ou apenas 1 query dominante.
+- A concorrência de I/O tende a trazer ganho porque o gargalo é a latência de rede; <!-- preencher com a medição na Vercel -->.
 - **Erros** não derrubam a rota; o dashboard mostra o que conseguiu buscar.
-
-> **Dica:** Em ambiente local com 4+ núcleos, o **Benchmark CPU** costuma dar 2x–3x speedup. Na Vercel, costuma dar ~1x. O **Dashboard Concorrente** dá speedup real nos **dois** ambientes.
 
 ---
 
 ## 👥 Equipe
 
-- **Arthur Belo** — *Desenvolvedor*
-- **Bruno Lourenço** — *Desenvolvedor*
-- **Jean Ricardo** — *Desenvolvedor*
-- **Thiago Vinicius** — *Desenvolvedor*
-- **Victor Gouveia** — *Desenvolvedor*
+- **Arthur Belo** — *Desenvolvedor Back-end*
+- **Bruno Lourenço** — *Scrum Master*
+- **Jean Ricardo** — *Desenvolvedor Front-end*
+- **Thiago Vinicius** — *Banco de Dados*
+- **Victor Gouveia** — *Product Owner*
 
 ---
 
 ## 📸 Capturas de tela
 
-<!-- preencher -->
+<!-- adicionar prints em docs/ -->
 | Tela | Imagem |
 |------|--------|
 | Login | `![Login](docs/login.png)` |
