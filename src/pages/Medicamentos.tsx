@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Loader2, AlertTriangle, Zap, Clock, Cpu, Database, AlertCircle, CheckCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Loader2, AlertTriangle, Zap, Clock, Cpu, Database, AlertCircle, CheckCircle, Pill } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -19,7 +19,6 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +29,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import {
   getMedicamentos,
   createMedicamento,
@@ -54,6 +54,32 @@ const medicamentoSchema = z.object({
 type MedicamentoFormValues = z.infer<typeof medicamentoSchema>;
 
 const VAZIO: MedicamentoFormValues = { nome_remedio: "", dosagem: "", instrucoes_uso: "", id_idoso: undefined };
+
+function KPICard({ label, value, highlight = false, children }: { label: string; value: string; highlight?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className={`rounded-2xl p-4 ${highlight ? "bg-success-bg text-success-text" : "bg-card border border-border"}`}>
+      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+      <p className="text-2xl font-bold text-navy">{value}</p>
+      {children && <div className="mt-2">{children}</div>}
+    </div>
+  );
+}
+
+function SkeletonCard() {
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 animate-pulse-slow space-y-3">
+      <div className="flex gap-3">
+        <div className="h-12 w-12 rounded-xl bg-muted" />
+        <div className="flex-1 space-y-2">
+          <div className="h-5 w-3/4 rounded bg-muted" />
+          <div className="h-4 w-1/2 rounded bg-muted" />
+        </div>
+      </div>
+      <div className="h-4 w-full rounded bg-muted" />
+      <div className="h-8 w-24 rounded-xl bg-muted" />
+    </div>
+  );
+}
 
 export default function MedicamentosPage() {
   const usuario = getUsuario();
@@ -183,69 +209,45 @@ export default function MedicamentosPage() {
     <AppLayout>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Medicamentos</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="text-3xl font-bold text-navy">Medicamentos</h2>
+          <p className="text-base text-muted-foreground">
             {isCuidador ? "Remédios dos idosos que você acompanha" : "Seus remédios e tratamentos"}
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={handleOpenCreate} disabled={isCuidador && vinculos.length === 0}>
-            <Plus className="mr-2 h-4 w-4" />
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleOpenCreate} disabled={isCuidador && vinculos.length === 0} className="h-12 gap-2">
+            <Plus className="h-5 w-5" />
             Novo medicamento
           </Button>
-          <Button variant="outline" onClick={runBenchmark} disabled={benchmarkLoading}>
-            <Zap className="mr-2 h-4 w-4" />
+          <Button variant="secondary" onClick={runBenchmark} disabled={benchmarkLoading} className="h-12 gap-2">
+            <Zap className="h-5 w-5" />
             {benchmarkLoading ? "Executando..." : "Benchmark CPU"}
           </Button>
-          <Button variant="outline" onClick={runDashboardConcorrente} disabled={dashboardLoading}>
-            <Database className="mr-2 h-4 w-4" />
+          <Button variant="secondary" onClick={runDashboardConcorrente} disabled={dashboardLoading} className="h-12 gap-2">
+            <Database className="h-5 w-5" />
             {dashboardLoading ? "Carregando..." : "Dashboard Concorrente"}
           </Button>
         </div>
       </div>
 
       {benchmarkResult && (
-        <div className="mb-6 rounded-lg border bg-muted/30 p-4">
-          <h3 className="mb-3 font-semibold flex items-center gap-2">
-            <Cpu className="h-4 w-4" />
+        <div className="mb-6 rounded-2xl border border-border bg-secondary p-5 animate-fade-in">
+          <h3 className="mb-4 font-semibold text-lg text-navy flex items-center gap-2">
+            <Cpu className="h-5 w-5 text-primary" />
             Resultado do Benchmark de Paralelismo (CPU-bound)
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div>
-              <p className="text-muted-foreground">Modo usado</p>
-              <p className="font-medium capitalize">{benchmarkResult.modo_usado}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Speedup</p>
-              <p className="font-medium text-primary">{benchmarkResult.speedup.toFixed(2)}x</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Núcleos</p>
-              <p className="font-medium">{benchmarkResult.nucleos_utilizados} / {benchmarkResult.nucleos_disponiveis}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Ambiente</p>
-              <p className="font-medium capitalize">{benchmarkResult.ambiente}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Tempo sequencial</p>
-              <p className="font-medium">{benchmarkResult.tempo_sequencial_ms} ms</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Tempo paralelo</p>
-              <p className="font-medium">{benchmarkResult.tempo_paralelo_ms} ms</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Registros</p>
-              <p className="font-medium">{benchmarkResult.total_registros_processados.toLocaleString()}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Resultados idênticos</p>
-              <p className="font-medium">{benchmarkResult.resultados_identicos ? "✓ Sim" : "✗ Não"}</p>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <KPICard label="Modo usado" value={benchmarkResult.modo_usado} />
+            <KPICard label="Speedup" value={`${benchmarkResult.speedup.toFixed(2)}x`} highlight />
+            <KPICard label="Núcleos" value={`${benchmarkResult.nucleos_utilizados} / ${benchmarkResult.nucleos_disponiveis}`} />
+            <KPICard label="Ambiente" value={benchmarkResult.ambiente} />
+            <KPICard label="Tempo sequencial" value={`${benchmarkResult.tempo_sequencial_ms} ms`} />
+            <KPICard label="Tempo paralelo" value={`${benchmarkResult.tempo_paralelo_ms} ms`} />
+            <KPICard label="Registros" value={benchmarkResult.total_registros_processados.toLocaleString()} />
+            <KPICard label="Resultados idênticos" value={benchmarkResult.resultados_identicos ? "Sim" : "Não"} />
           </div>
           {benchmarkResult.motivo_fallback && (
-            <p className="mt-2 text-sm text-amber-600 flex items-center gap-1">
+            <p className="mt-3 text-sm text-warning-text flex items-center gap-1 bg-warning-bg rounded-xl px-3 py-2">
               <AlertCircle className="h-4 w-4" />
               Fallback: {benchmarkResult.motivo_fallback}
             </p>
@@ -254,35 +256,26 @@ export default function MedicamentosPage() {
       )}
 
       {dashboardResult && (
-        <div className="mb-6 rounded-lg border bg-muted/30 p-4">
-          <h3 className="mb-3 font-semibold flex items-center gap-2">
-            <Zap className="h-4 w-4" />
+        <div className="mb-6 rounded-2xl border border-border bg-secondary p-5 animate-fade-in">
+          <h3 className="mb-4 font-semibold text-lg text-navy flex items-center gap-2">
+            <Zap className="h-5 w-5 text-primary" />
             Dashboard Concorrente (I/O-bound)
           </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div>
-              <p className="text-muted-foreground">Speedup</p>
-              <p className="font-medium text-primary">{dashboardResult.speedup.toFixed(2)}x</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Tempo sequencial</p>
-              <p className="font-medium">{dashboardResult.tempo_sequencial_ms} ms</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Tempo concorrente</p>
-              <p className="font-medium">{dashboardResult.tempo_concorrente_ms} ms</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Seções com erro</p>
-              <p className="font-medium">{Object.keys(dashboardResult.erros).length}</p>
-            </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <KPICard label="Speedup" value={`${dashboardResult.speedup.toFixed(2)}x`} highlight />
+            <KPICard label="Tempo sequencial" value={`${dashboardResult.tempo_sequencial_ms} ms`} />
+            <KPICard label="Tempo concorrente" value={`${dashboardResult.tempo_concorrente_ms} ms`} />
+            <KPICard label="Seções com erro" value={Object.keys(dashboardResult.erros).length.toString()} />
           </div>
           {Object.keys(dashboardResult.erros).length > 0 && (
-            <div className="mt-3">
-              <p className="text-sm font-medium text-destructive">Erros:</p>
-              <ul className="mt-1 text-sm text-destructive">
+            <div className="mt-4">
+              <p className="text-sm font-medium text-destructive mb-2">Erros:</p>
+              <ul className="text-sm text-destructive space-y-1">
                 {Object.entries(dashboardResult.erros).map(([key, msg]) => (
-                  <li key={key}>{key}: {msg}</li>
+                  <li key={key} className="flex gap-2">
+                    <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
+                    <span>{key}: {msg}</span>
+                  </li>
                 ))}
               </ul>
             </div>
@@ -291,61 +284,97 @@ export default function MedicamentosPage() {
       )}
 
       {isCuidador && vinculos.length === 0 && !loading && (
-        <p className="mb-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-          Você ainda não está vinculado a nenhum idoso. Vá em <strong>Meus Idosos</strong> para criar um vínculo.
-        </p>
+        <div className="mb-6 rounded-2xl border border-dashed border-border bg-secondary/50 p-6 text-center animate-fade-in">
+          <HeartHandshake className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
+          <p className="text-sm text-muted-foreground">
+            Você ainda não está vinculado a nenhum idoso. Vá em <strong className="text-primary">Meus Idosos</strong> para criar um vínculo.
+          </p>
+        </div>
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[...Array(3)].map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </div>
       ) : medicamentos.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <AlertTriangle className="h-12 w-12 text-muted-foreground" />
-          <p className="mt-3 text-muted-foreground">Nenhum medicamento cadastrado.</p>
+        <div className="flex flex-col items-center justify-center py-20 text-center animate-fade-in">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary mb-4">
+            <Pill className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <h3 className="text-xl font-semibold text-navy mb-1">Nenhum medicamento cadastrado</h3>
+          <p className="text-muted-foreground max-w-xs">
+            {isCuidador && vinculos.length > 0
+              ? "Adicione o primeiro remédio para o idoso que você acompanha."
+              : "Comece cadastrando seu primeiro medicamento."}
+          </p>
+          <Button onClick={handleOpenCreate} className="mt-4 h-12 gap-2" disabled={isCuidador && vinculos.length === 0}>
+            <Plus className="h-5 w-5" />
+            Novo medicamento
+          </Button>
         </div>
       ) : (
-        <div className="rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {isCuidador && <TableHead>Idoso</TableHead>}
-                <TableHead>Remédio</TableHead>
-                <TableHead>Dosagem</TableHead>
-                <TableHead>Instruções</TableHead>
-                <TableHead className="text-right">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {medicamentos.map((m) => (
-                <TableRow key={m.id}>
-                  {isCuidador && <TableCell>{nomeIdoso[m.id_idoso] ?? "—"}</TableCell>}
-                  <TableCell className="font-medium">{m.nome_remedio}</TableCell>
-                  <TableCell>{m.dosagem}</TableCell>
-                  <TableCell className="max-w-xs truncate">{m.instrucoes_uso || "—"}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button variant="ghost" size="icon" aria-label="Editar" onClick={() => handleOpenEdit(m)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" aria-label="Remover" onClick={() => setDeleteId(m.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {medicamentos.map((m) => (
+            <div
+              key={m.id}
+              className="bg-card border border-border rounded-2xl p-5 hover:shadow-md transition-shadow animate-slide-in-right"
+              style={{ animationDelay: `${Math.min(medicamentos.indexOf(m) * 50, 300)}ms` }}
+            >
+              <div className="flex gap-3 mb-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-secondary flex-shrink-0">
+                  <Pill className="h-6 w-6 text-primary" aria-hidden="true" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  {isCuidador && nomeIdoso[m.id_idoso] && (
+                    <Badge variant="secondary" className="text-xs mb-1">
+                      {nomeIdoso[m.id_idoso]}
+                    </Badge>
+                  )}
+                  <h4 className="font-bold text-xl text-navy truncate">{m.nome_remedio}</h4>
+                </div>
+              </div>
+              <div className="space-y-2 mb-4">
+                <div className="flex items-center gap-2">
+                  <Badge variant="default" className="bg-success-bg text-success-text text-sm font-medium px-3 py-1.5">
+                    {m.dosagem}
+                  </Badge>
+                </div>
+                {m.instrucoes_uso && (
+                  <p className="text-sm text-muted-foreground line-clamp-2">{m.instrucoes_uso}</p>
+                )}
+              </div>
+              <div className="flex justify-end gap-1 pt-3 border-t border-border">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-11 w-11"
+                  aria-label={`Editar ${m.nome_remedio}`}
+                  onClick={() => handleOpenEdit(m)}
+                >
+                  <Pencil className="h-5 w-5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-11 w-11 text-destructive hover:bg-destructive/10"
+                  aria-label={`Remover ${m.nome_remedio}`}
+                  onClick={() => setDeleteId(m.id)}
+                >
+                  <Trash2 className="h-5 w-5" />
+                </Button>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-md rounded-3xl">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Editar medicamento" : "Novo medicamento"}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-2xl text-navy">{editingId ? "Editar medicamento" : "Novo medicamento"}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
               {editingId ? "Atualize os dados do remédio." : "Preencha os dados do novo remédio."}
             </DialogDescription>
           </DialogHeader>
@@ -357,14 +386,14 @@ export default function MedicamentosPage() {
                   name="id_idoso"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Idoso</FormLabel>
+                      <FormLabel className="text-base font-medium">Idoso</FormLabel>
                       <SeletorIdoso
                         vinculos={vinculos}
                         value={field.value}
                         onChange={field.onChange}
                         disabled={submitting || !!editingId}
                       />
-                      <FormMessage />
+                      <FormMessage className="text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -374,9 +403,11 @@ export default function MedicamentosPage() {
                 name="nome_remedio"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Nome do remédio</FormLabel>
-                    <FormControl><Input {...field} disabled={submitting} /></FormControl>
-                    <FormMessage />
+                    <FormLabel className="text-base font-medium">Nome do remédio</FormLabel>
+                    <FormControl>
+                      <Input className="h-12 text-base" {...field} disabled={submitting} placeholder="Ex: Losartana" autoComplete="off" />
+                    </FormControl>
+                    <FormMessage className="text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -385,9 +416,11 @@ export default function MedicamentosPage() {
                 name="dosagem"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Dosagem</FormLabel>
-                    <FormControl><Input placeholder="Ex: 50mg" {...field} disabled={submitting} /></FormControl>
-                    <FormMessage />
+                    <FormLabel className="text-base font-medium">Dosagem</FormLabel>
+                    <FormControl>
+                      <Input className="h-12 text-base" placeholder="Ex: 50mg" {...field} disabled={submitting} />
+                    </FormControl>
+                    <FormMessage className="text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -396,19 +429,19 @@ export default function MedicamentosPage() {
                 name="instrucoes_uso"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Instruções de uso</FormLabel>
+                    <FormLabel className="text-base font-medium">Instruções de uso</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Ex: Tomar 1 comprimido pela manhã" {...field} disabled={submitting} />
+                      <Textarea className="h-24 text-base" placeholder="Ex: Tomar 1 comprimido pela manhã" {...field} disabled={submitting} />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="text-sm text-destructive" />
                   </FormItem>
                 )}
               />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting}>
+              <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting} className="flex-1 h-12">
                   Cancelar
                 </Button>
-                <Button type="submit" disabled={submitting}>
+                <Button type="submit" disabled={submitting} className="flex-1 h-12">
                   {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {editingId ? "Salvar" : "Cadastrar"}
                 </Button>
@@ -419,14 +452,14 @@ export default function MedicamentosPage() {
       </Dialog>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Remover medicamento?</AlertDialogTitle>
+            <AlertDialogTitle className="text-navy">Remover medicamento?</AlertDialogTitle>
             <AlertDialogDescription>Esta ação não pode ser desfeita.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+            <AlertDialogCancel className="h-12">Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground h-12">
               Remover
             </AlertDialogAction>
           </AlertDialogFooter>
