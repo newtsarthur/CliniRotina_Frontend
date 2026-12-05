@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarClock, FlaskConical, Loader2, MapPin, Pencil, Plus, Stethoscope, Trash2, Search } from "lucide-react";
+import { CalendarClock, FlaskConical, Loader2, MapPin, Pencil, Plus, Stethoscope, Trash2, Search, ChevronRight } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -125,12 +125,14 @@ function CommitmentCard({
   isCuidador,
   onEdit,
   onDelete,
+  index,
 }: {
   compromisso: Compromisso;
   nomeIdoso: Record<string, string>;
   isCuidador: boolean;
   onEdit: (c: Compromisso) => void;
   onDelete: (id: string) => void;
+  index: number;
 }) {
   const Icone = compromisso.tipo === "EXAME" ? FlaskConical : Stethoscope;
   const isPassado = new Date(compromisso.data_hora) < new Date();
@@ -141,6 +143,7 @@ function CommitmentCard({
       className={`bg-card border rounded-2xl p-5 transition-all hover:shadow-md animate-slide-in-right ${
         isPassado ? "border-border/50 opacity-80" : "border-border"
       }`}
+      style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }}
     >
       <div className="flex gap-3">
         <div className={`flex h-12 w-12 items-center justify-center rounded-xl shrink-0 ${
@@ -152,7 +155,7 @@ function CommitmentCard({
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <h4 className="font-bold text-lg text-navy truncate">{compromisso.especialidade}</h4>
+            <h4 className="font-bold text-xl text-navy truncate">{compromisso.especialidade}</h4>
             <Badge
               variant={compromisso.tipo === "EXAME" ? "secondary" : "default"}
               className="text-xs font-medium"
@@ -160,7 +163,7 @@ function CommitmentCard({
               {tipoLabel}
             </Badge>
             {isCuidador && nomeIdoso[compromisso.id_idoso] && (
-              <Badge variant="outline" className="text-xs font-medium">
+              <Badge variant="secondary" className="text-xs font-medium">
                 {nomeIdoso[compromisso.id_idoso]}
               </Badge>
             )}
@@ -170,18 +173,18 @@ function CommitmentCard({
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground flex items-center gap-1">
-            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+          <p className="text-base text-muted-foreground flex items-center gap-1">
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
             {formatarData(compromisso.data_hora)}
           </p>
           {compromisso.local_atendimento && (
-            <p className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-              <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            <p className="flex items-center gap-1 text-base text-muted-foreground mt-1">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
               {compromisso.local_atendimento}
             </p>
           )}
           {compromisso.preparo && (
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="text-base text-muted-foreground mt-1">
               <strong>Preparo:</strong> {compromisso.preparo}
             </p>
           )}
@@ -192,7 +195,7 @@ function CommitmentCard({
         <Button
           variant="ghost"
           size="icon"
-          className="h-11 w-11"
+          className="h-11 w-11 min-w-[44px] min-h-[44px]"
           aria-label={`Editar ${tipoLabel.toLowerCase()}`}
           onClick={() => onEdit(compromisso)}
         >
@@ -201,7 +204,7 @@ function CommitmentCard({
         <Button
           variant="ghost"
           size="icon"
-          className="h-11 w-11 text-destructive hover:bg-destructive/10"
+          className="h-11 w-11 min-w-[44px] min-h-[44px] text-destructive hover:bg-destructive/10"
           aria-label={`Remover ${tipoLabel.toLowerCase()}`}
           onClick={() => onDelete(compromisso.id)}
         >
@@ -382,15 +385,15 @@ export default function ConsultasPage() {
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[...Array(3)].map((_, i) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[...Array(2)].map((_, i) => (
             <SkeletonCard key={i} />
           ))}
         </div>
       ) : compromissosFiltrados.length === 0 ? (
         <EmptyState isCuidador={isCuidador} vinculos={vinculos} onAdd={abrirNovo} />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {compromissosFiltrados.map((c, idx) => (
             <CommitmentCard
               key={c.id}
@@ -399,7 +402,7 @@ export default function ConsultasPage() {
               isCuidador={isCuidador}
               onEdit={abrirEdicao}
               onDelete={setDeleteId}
-              style={{ animationDelay: `${Math.min(idx * 50, 300)}ms` }}
+              index={idx}
             />
           ))}
         </div>
@@ -426,7 +429,7 @@ export default function ConsultasPage() {
                         onChange={field.onChange}
                         disabled={submitting || !!editando}
                       />
-                      <FormMessage className="text-sm text-destructive" />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -449,7 +452,7 @@ export default function ConsultasPage() {
                           <SelectItem value="EXAME">Exame</SelectItem>
                         </SelectContent>
                       </Select>
-                      <FormMessage className="text-sm text-destructive" />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -460,9 +463,9 @@ export default function ConsultasPage() {
                     <FormItem>
                       <FormLabel className="text-base font-medium">Data e hora</FormLabel>
                       <FormControl>
-                        <Input type="datetime-local" className="h-12 text-base" {...field} disabled={submitting} />
+                        <Input type="datetime-local" className="h-12 text-lg" {...field} disabled={submitting} />
                       </FormControl>
-                      <FormMessage className="text-sm text-destructive" />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -475,13 +478,13 @@ export default function ConsultasPage() {
                     <FormLabel className="text-base font-medium">{tipoAtual === "EXAME" ? "Exame" : "Especialidade"}</FormLabel>
                     <FormControl>
                       <Input
-                        className="h-12 text-base"
+                        className="h-12 text-lg"
                         placeholder={tipoAtual === "EXAME" ? "Ex: Hemograma completo" : "Ex: Cardiologia"}
                         {...field}
                         disabled={submitting}
                       />
                     </FormControl>
-                    <FormMessage className="text-sm text-destructive" />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -493,13 +496,13 @@ export default function ConsultasPage() {
                     <FormLabel className="text-base font-medium">Local</FormLabel>
                     <FormControl>
                       <Input
-                        className="h-12 text-base"
+                        className="h-12 text-lg"
                         placeholder="Ex: UBS Centro, sala 3"
                         {...field}
                         disabled={submitting}
                       />
                     </FormControl>
-                    <FormMessage className="text-sm text-destructive" />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -510,9 +513,9 @@ export default function ConsultasPage() {
                   <FormItem>
                     <FormLabel className="text-base font-medium">Preparo / observações</FormLabel>
                     <FormControl>
-                      <Textarea className="h-24 text-base" placeholder="Ex: Jejum de 8 horas" {...field} disabled={submitting} />
+                      <Textarea className="h-24 text-lg" placeholder="Ex: Jejum de 8 horas" {...field} disabled={submitting} />
                     </FormControl>
-                    <FormMessage className="text-sm text-destructive" />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -520,9 +523,10 @@ export default function ConsultasPage() {
                 <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting} className="flex-1 h-12">
                   Cancelar
                 </Button>
-                <Button type="submit" disabled={submitting} className="flex-1 h-12">
+                <Button type="submit" disabled={submitting} className="flex-1 h-12 gap-2">
                   {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {editando ? "Salvar" : "Agendar"}
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </DialogFooter>
             </form>
