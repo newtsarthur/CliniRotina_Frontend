@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ShieldCheck, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Pill, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -55,12 +55,14 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-      <div className="w-full max-w-md space-y-8 rounded-2xl border bg-card p-8 shadow-lg">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="w-full max-w-[420px] space-y-6 rounded-3xl bg-card p-8 shadow-xl border border-border">
         <div className="flex flex-col items-center gap-3 text-center">
-          <ShieldCheck className="h-12 w-12 text-primary" />
-          <h1 className="text-2xl font-bold tracking-tight">CliniRotina</h1>
-          <p className="text-sm text-muted-foreground">
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary">
+            <Pill className="h-7 w-7 text-primary-foreground" aria-hidden="true" />
+          </div>
+          <h1 className="text-3xl font-bold text-navy">CliniRotina</h1>
+          <p className="text-base text-muted-foreground">
             Acesse sua conta para gerenciar medicamentos e cuidados
           </p>
         </div>
@@ -72,17 +74,19 @@ export default function LoginPage() {
               name="cpf"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>CPF</FormLabel>
+                  <FormLabel className="text-base font-medium">CPF</FormLabel>
                   <FormControl>
                     <Input
                       placeholder="000.000.000-00"
                       inputMode="numeric"
+                      className="h-14 text-base"
                       {...field}
                       onChange={(e) => field.onChange(mascararCpf(e.target.value))}
                       disabled={loading}
+                      autoComplete="username"
                     />
                   </FormControl>
-                  <FormMessage />
+                  <FormMessage className="text-sm text-destructive" />
                 </FormItem>
               )}
             />
@@ -91,31 +95,33 @@ export default function LoginPage() {
               name="senha"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Senha</FormLabel>
+                  <FormLabel className="text-base font-medium">Senha</FormLabel>
                   <div className="relative">
                     <FormControl>
                       <Input
                         type={showPassword ? "text" : "password"}
                         placeholder="••••••"
+                        className="h-14 text-base pr-12"
                         {...field}
                         disabled={loading}
+                        autoComplete="current-password"
                       />
                     </FormControl>
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       tabIndex={-1}
                       aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                     </button>
                   </div>
-                  <FormMessage />
+                  <FormMessage className="text-sm text-destructive" />
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full h-14 text-base font-medium" disabled={loading}>
               {loading ? "Entrando..." : "Entrar"}
             </Button>
           </form>
