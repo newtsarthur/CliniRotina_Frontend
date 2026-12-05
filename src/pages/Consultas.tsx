@@ -2,16 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarClock, FlaskConical, Loader2, MapPin, Pencil, Plus, Stethoscope, Trash2 } from "lucide-react";
+import { CalendarClock, FlaskConical, Loader2, MapPin, Pencil, Plus, Stethoscope, Trash2, Search, ChevronRight } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { AppLayout } from "@/components/AppLayout";
 import { SeletorIdoso, useIdososVinculados } from "@/components/SeletorIdoso";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +22,13 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,6 +39,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import {
   createCompromisso,
   deleteCompromisso,
@@ -73,6 +79,142 @@ const formatarData = (iso: string) => {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 };
 
+const formatarDataCurta = (iso: string) => {
+  return format(parseISO(iso), "dd/MM/yyyy HH:mm", { locale: ptBR });
+};
+
+function SkeletonCard() {
+  return (
+    <div className="bg-card border border-border rounded-2xl p-5 animate-pulse-slow space-y-3">
+      <div className="flex gap-3">
+        <div className="h-12 w-12 rounded-xl bg-muted" />
+        <div className="flex-1 space-y-2">
+          <div className="h-5 w-3/4 rounded bg-muted" />
+          <div className="h-4 w-1/2 rounded bg-muted" />
+        </div>
+      </div>
+      <div className="h-4 w-full rounded bg-muted" />
+      <div className="h-8 w-32 rounded-xl bg-muted" />
+    </div>
+  );
+}
+
+function EmptyState({ isCuidador, vinculos, onAdd }: { isCuidador: boolean; vinculos: typeof vinculos; onAdd: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-center animate-fade-in">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary mb-4">
+        <CalendarClock className="h-8 w-8 text-muted-foreground" />
+      </div>
+      <h3 className="text-xl font-semibold text-navy mb-1">Nenhum compromisso encontrado</h3>
+      <p className="text-muted-foreground max-w-xs mb-4">
+        {isCuidador && vinculos.length > 0
+          ? "Agende a primeira consulta ou exame para o idoso que você acompanha."
+          : "Comece agendando sua primeira consulta ou exame."}
+      </p>
+      <Button onClick={onAdd} className="h-12 gap-2" disabled={isCuidador && vinculos.length === 0}>
+        <Plus className="h-5 w-5" />
+        Agendar
+      </Button>
+    </div>
+  );
+}
+
+function CommitmentCard({
+  compromisso,
+  nomeIdoso,
+  isCuidador,
+  onEdit,
+  onDelete,
+  index,
+}: {
+  compromisso: Compromisso;
+  nomeIdoso: Record<string, string>;
+  isCuidador: boolean;
+  onEdit: (c: Compromisso) => void;
+  onDelete: (id: string) => void;
+  index: number;
+}) {
+  const Icone = compromisso.tipo === "EXAME" ? FlaskConical : Stethoscope;
+  const isPassado = new Date(compromisso.data_hora) < new Date();
+  const tipoLabel = compromisso.tipo === "EXAME" ? "Exame" : "Consulta";
+
+  return (
+    <div
+      className={`bg-card border rounded-2xl p-5 transition-all hover:shadow-md animate-slide-in-right ${
+        isPassado ? "border-border/50 opacity-80" : "border-border"
+      }`}
+      style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }}
+    >
+      <div className="flex gap-3">
+        <div className={`flex h-12 w-12 items-center justify-center rounded-xl shrink-0 ${
+          compromisso.tipo === "EXAME"
+            ? "bg-warning-bg text-warning-text"
+            : "bg-success-bg text-success-text"
+        }`}>
+          <Icone className="h-6 w-6" aria-hidden="true" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h4 className="font-bold text-xl text-navy truncate">{compromisso.especialidade}</h4>
+            <Badge
+              variant={compromisso.tipo === "EXAME" ? "secondary" : "default"}
+              className="text-xs font-medium"
+            >
+              {tipoLabel}
+            </Badge>
+            {isCuidador && nomeIdoso[compromisso.id_idoso] && (
+              <Badge variant="secondary" className="text-xs font-medium">
+                {nomeIdoso[compromisso.id_idoso]}
+              </Badge>
+            )}
+            {isPassado && (
+              <Badge variant="secondary" className="text-xs font-medium bg-muted text-muted-foreground">
+                Concluído
+              </Badge>
+            )}
+          </div>
+          <p className="text-base text-muted-foreground flex items-center gap-1">
+            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+            {formatarData(compromisso.data_hora)}
+          </p>
+          {compromisso.local_atendimento && (
+            <p className="flex items-center gap-1 text-base text-muted-foreground mt-1">
+              <MapPin className="h-4 w-4" aria-hidden="true" />
+              {compromisso.local_atendimento}
+            </p>
+          )}
+          {compromisso.preparo && (
+            <p className="text-base text-muted-foreground mt-1">
+              <strong>Preparo:</strong> {compromisso.preparo}
+            </p>
+          )}
+        </div>
+      </div>
+      <Separator className="my-3" />
+      <div className="flex justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 min-w-[44px] min-h-[44px]"
+          aria-label={`Editar ${tipoLabel.toLowerCase()}`}
+          onClick={() => onEdit(compromisso)}
+        >
+          <Pencil className="h-5 w-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 min-w-[44px] min-h-[44px] text-destructive hover:bg-destructive/10"
+          aria-label={`Remover ${tipoLabel.toLowerCase()}`}
+          onClick={() => onDelete(compromisso.id)}
+        >
+          <Trash2 className="h-5 w-5" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function ConsultasPage() {
   const usuario = getUsuario();
   const isCuidador = usuario?.tipo_perfil === "CUIDADOR";
@@ -90,6 +232,7 @@ export default function ConsultasPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editando, setEditando] = useState<Compromisso | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
 
   const form = useForm<CompromissoForm>({
     resolver: zodResolver(
@@ -143,7 +286,6 @@ export default function ConsultasPage() {
     setSubmitting(true);
     try {
       if (editando) {
-        // Só reenvia a data se ela mudou, para permitir editar dados de um compromisso já passado.
         const { data_hora, ...resto } = data;
         const mudouData = data_hora !== editando.data_hora.slice(0, 16);
         await updateCompromisso(editando.id, mudouData ? data : resto);
@@ -175,100 +317,102 @@ export default function ConsultasPage() {
   };
 
   const tipoAtual = form.watch("tipo");
+  const compromissosFiltrados = useMemo(() => {
+    if (!searchTerm) return compromissos;
+    const term = searchTerm.toLowerCase();
+    return compromissos.filter(
+      (c) =>
+        c.especialidade.toLowerCase().includes(term) ||
+        c.local_atendimento?.toLowerCase().includes(term) ||
+        c.preparo?.toLowerCase().includes(term) ||
+        (isCuidador && nomeIdoso[c.id_idoso]?.toLowerCase().includes(term)),
+    );
+  }, [compromissos, searchTerm, isCuidador, nomeIdoso]);
 
   return (
     <AppLayout>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Consultas e Exames</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="text-3xl font-bold text-navy">Consultas e Exames</h2>
+          <p className="text-base text-muted-foreground">
             {isCuidador ? "Agenda médica dos idosos que você acompanha" : "Sua agenda médica"}
           </p>
         </div>
-        <Button onClick={abrirNovo} disabled={isCuidador && vinculos.length === 0}>
-          <Plus className="mr-2 h-4 w-4" />
+        <Button onClick={abrirNovo} disabled={isCuidador && vinculos.length === 0} className="h-12 gap-2">
+          <Plus className="h-5 w-5" />
           Agendar
         </Button>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Tabs value={periodo} onValueChange={(v) => setPeriodo(v as Periodo)}>
-          <TabsList>
-            <TabsTrigger value="futuros">Próximos</TabsTrigger>
-            <TabsTrigger value="passados">Anteriores</TabsTrigger>
-            <TabsTrigger value="todos">Todos</TabsTrigger>
+      {/* Filters */}
+      <div className="mb-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <Tabs value={periodo} onValueChange={(v) => setPeriodo(v as Periodo)} className="flex-1">
+          <TabsList className="flex gap-1 bg-secondary p-1 rounded-xl">
+            <TabsTrigger value="futuros" className="px-4 py-2 text-sm rounded-lg">
+              Próximos
+            </TabsTrigger>
+            <TabsTrigger value="passados" className="px-4 py-2 text-sm rounded-lg">
+              Anteriores
+            </TabsTrigger>
+            <TabsTrigger value="todos" className="px-4 py-2 text-sm rounded-lg">
+              Todos
+            </TabsTrigger>
           </TabsList>
         </Tabs>
-        <Select value={tipoFiltro} onValueChange={(v) => setTipoFiltro(v as typeof tipoFiltro)}>
-          <SelectTrigger className="w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="TODOS">Consultas e exames</SelectItem>
-            <SelectItem value="CONSULTA">Só consultas</SelectItem>
-            <SelectItem value="EXAME">Só exames</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex flex-1 sm:flex-none gap-2 items-center">
+          <Select value={tipoFiltro} onValueChange={(v) => setTipoFiltro(v as typeof tipoFiltro)} className="flex-1 max-w-[200px]">
+            <SelectTrigger className="h-12">
+              <SelectValue placeholder="Tipo" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="TODOS">Consultas e exames</SelectItem>
+              <SelectItem value="CONSULTA">Só consultas</SelectItem>
+              <SelectItem value="EXAME">Só exames</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="relative flex-1 max-w-[300px]">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              type="search"
+              placeholder="Buscar..."
+              className="h-12 pl-10 pr-4 text-base"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Buscar compromissos"
+            />
+          </div>
+        </div>
       </div>
 
       {loading ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[...Array(2)].map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
         </div>
-      ) : compromissos.length === 0 ? (
-        <div className="flex flex-col items-center py-20 text-center text-muted-foreground">
-          <CalendarClock className="h-12 w-12" />
-          <p className="mt-3">Nenhum compromisso encontrado.</p>
-        </div>
+      ) : compromissosFiltrados.length === 0 ? (
+        <EmptyState isCuidador={isCuidador} vinculos={vinculos} onAdd={abrirNovo} />
       ) : (
-        <div className="space-y-3">
-          {compromissos.map((c) => {
-            const Icone = c.tipo === "EXAME" ? FlaskConical : Stethoscope;
-            return (
-              <Card key={c.id}>
-                <CardContent className="flex flex-wrap items-start justify-between gap-3 p-4">
-                  <div className="flex gap-3">
-                    <Icone className="mt-1 h-6 w-6 shrink-0 text-primary" />
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">{c.especialidade}</span>
-                        <Badge variant={c.tipo === "EXAME" ? "secondary" : "default"}>{c.tipo}</Badge>
-                        {isCuidador && <Badge variant="outline">{nomeIdoso[c.id_idoso] ?? "Idoso"}</Badge>}
-                      </div>
-                      <p className="text-sm">{formatarData(c.data_hora)}</p>
-                      {c.local_atendimento && (
-                        <p className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <MapPin className="h-3 w-3" />
-                          {c.local_atendimento}
-                        </p>
-                      )}
-                      {c.preparo && (
-                        <p className="text-sm text-muted-foreground">
-                          <strong>Preparo:</strong> {c.preparo}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="icon" aria-label="Editar" onClick={() => abrirEdicao(c)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" aria-label="Remover" onClick={() => setDeleteId(c.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {compromissosFiltrados.map((c, idx) => (
+            <CommitmentCard
+              key={c.id}
+              compromisso={c}
+              nomeIdoso={nomeIdoso}
+              isCuidador={isCuidador}
+              onEdit={abrirEdicao}
+              onDelete={setDeleteId}
+              index={idx}
+            />
+          ))}
         </div>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg rounded-3xl">
           <DialogHeader>
-            <DialogTitle>{editando ? "Editar compromisso" : "Agendar consulta ou exame"}</DialogTitle>
-            <DialogDescription>Os horários seguem o fuso de Brasília.</DialogDescription>
+            <DialogTitle className="text-2xl text-navy">{editando ? "Editar compromisso" : "Agendar consulta ou exame"}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">Os horários seguem o fuso de Brasília.</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -278,14 +422,14 @@ export default function ConsultasPage() {
                   name="id_idoso"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Idoso</FormLabel>
+                      <FormLabel className="text-base font-medium">Idoso</FormLabel>
                       <SeletorIdoso
                         vinculos={vinculos}
                         value={field.value}
                         onChange={field.onChange}
                         disabled={submitting || !!editando}
                       />
-                      <FormMessage />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -296,10 +440,10 @@ export default function ConsultasPage() {
                   name="tipo"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Tipo</FormLabel>
+                      <FormLabel className="text-base font-medium">Tipo</FormLabel>
                       <Select value={field.value} onValueChange={field.onChange} disabled={submitting}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="h-12">
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>
@@ -308,7 +452,7 @@ export default function ConsultasPage() {
                           <SelectItem value="EXAME">Exame</SelectItem>
                         </SelectContent>
                       </Select>
-                      <FormMessage />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -317,11 +461,11 @@ export default function ConsultasPage() {
                   name="data_hora"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Data e hora</FormLabel>
+                      <FormLabel className="text-base font-medium">Data e hora</FormLabel>
                       <FormControl>
-                        <Input type="datetime-local" {...field} disabled={submitting} />
+                        <Input type="datetime-local" className="h-12 text-lg" {...field} disabled={submitting} />
                       </FormControl>
-                      <FormMessage />
+                      <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                     </FormItem>
                   )}
                 />
@@ -331,15 +475,16 @@ export default function ConsultasPage() {
                 name="especialidade"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>{tipoAtual === "EXAME" ? "Exame" : "Especialidade"}</FormLabel>
+                    <FormLabel className="text-base font-medium">{tipoAtual === "EXAME" ? "Exame" : "Especialidade"}</FormLabel>
                     <FormControl>
                       <Input
+                        className="h-12 text-lg"
                         placeholder={tipoAtual === "EXAME" ? "Ex: Hemograma completo" : "Ex: Cardiologia"}
                         {...field}
                         disabled={submitting}
                       />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -348,11 +493,16 @@ export default function ConsultasPage() {
                 name="local_atendimento"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Local</FormLabel>
+                    <FormLabel className="text-base font-medium">Local</FormLabel>
                     <FormControl>
-                      <Input placeholder="Ex: UBS Centro, sala 3" {...field} disabled={submitting} />
+                      <Input
+                        className="h-12 text-lg"
+                        placeholder="Ex: UBS Centro, sala 3"
+                        {...field}
+                        disabled={submitting}
+                      />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
@@ -361,21 +511,22 @@ export default function ConsultasPage() {
                 name="preparo"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Preparo / observações</FormLabel>
+                    <FormLabel className="text-base font-medium">Preparo / observações</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Ex: Jejum de 8 horas" {...field} disabled={submitting} />
+                      <Textarea className="h-24 text-lg" placeholder="Ex: Jejum de 8 horas" {...field} disabled={submitting} />
                     </FormControl>
-                    <FormMessage />
+                    <FormMessage className="flex items-center gap-1.5 text-sm text-destructive" />
                   </FormItem>
                 )}
               />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting}>
+              <DialogFooter className="gap-2">
+                <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} disabled={submitting} className="flex-1 h-12">
                   Cancelar
                 </Button>
-                <Button type="submit" disabled={submitting}>
+                <Button type="submit" disabled={submitting} className="flex-1 h-12 gap-2">
                   {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {editando ? "Salvar" : "Agendar"}
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </DialogFooter>
             </form>
@@ -384,14 +535,14 @@ export default function ConsultasPage() {
       </Dialog>
 
       <AlertDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
-            <AlertDialogTitle>Remover compromisso?</AlertDialogTitle>
+            <AlertDialogTitle className="text-navy">Remover compromisso?</AlertDialogTitle>
             <AlertDialogDescription>Esta ação não pode ser desfeita.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground">
+            <AlertDialogCancel className="h-12">Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground h-12">
               Remover
             </AlertDialogAction>
           </AlertDialogFooter>
